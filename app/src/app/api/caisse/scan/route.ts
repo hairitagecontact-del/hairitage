@@ -11,11 +11,21 @@ export async function GET(req: NextRequest) {
   const serial = req.nextUrl.searchParams.get('serial')
   if (!serial) return NextResponse.json({ error: 'Missing serial' }, { status: 400 })
 
-  const { data: card } = await db
+  // Try apple_pass_serial first, then card id (used by Google Wallet QR)
+  let { data: card } = await db
     .from('loyalty_cards')
     .select('id, type, stamps, apple_pass_serial, customer_id')
     .eq('apple_pass_serial', serial)
     .single()
+
+  if (!card) {
+    const { data: cardById } = await db
+      .from('loyalty_cards')
+      .select('id, type, stamps, apple_pass_serial, customer_id')
+      .eq('id', serial)
+      .single()
+    card = cardById
+  }
 
   if (!card) return NextResponse.json({ error: 'Carte introuvable' }, { status: 404 })
 
